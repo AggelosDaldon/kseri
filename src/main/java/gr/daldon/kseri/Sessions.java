@@ -5,6 +5,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.level.*;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -64,7 +66,14 @@ public final class Sessions {
             if(a.type()==5 && seat==0 && s.game.roundOver && s.game.winner<0) {s.game.nextRound();changed=true;}
             if(a.type()==6 && seat==0 && s.game.winner>=0) {s.game=new Game(s.target,new Random());changed=true;}
         }
-        if(changed) {s.revision++;s.delay=14;publish(s,p.server);}
+        if(changed) {
+            if(a.type()==3)playSound(p.server,s);
+            s.revision++;s.delay=14;publish(s,p.server);
+        } else send(p,s,false);
+    }
+    static void playSound(MinecraftServer server,Session s) {
+        ServerLevel level=server.getLevel(s.key.dim);
+        if(level!=null)level.playSound(null,s.key.pos,SoundEvents.BOOK_PAGE_TURN,SoundSource.BLOCKS,.65f,1.0f);
     }
     static void publish(Session s,MinecraftServer server) {
         ServerPlayer host=server.getPlayerList().getPlayer(s.host);
@@ -109,7 +118,7 @@ public final class Sessions {
             ServerPlayer g=s.guest==null?null:server.getPlayerList().getPlayer(s.guest);
             if(h==null||!h.isAlive()||!near(h,s.key)||(s.guest!=null&&(g==null||!g.isAlive()||!near(g,s.key)))) {close(s,server);continue;}
             if(s.bot && s.game!=null && !s.game.roundOver && s.game.turn==1 && --s.delay<=0) {
-                s.game.play(1,s.game.botMove());s.revision++;s.delay=14;publish(s,server);
+                s.game.play(1,s.game.botMove());playSound(server,s);s.revision++;s.delay=14;publish(s,server);
             }
         }
     }

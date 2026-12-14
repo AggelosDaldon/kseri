@@ -1,6 +1,7 @@
 package gr.daldon.kseri;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -24,6 +25,7 @@ public final class Client {
     static final class TableScreen extends Screen {
         CompoundTag view;
         Entity oldCamera;
+        CameraType oldCameraType;
         ArmorStand camera;
         boolean remoteClose, pending;
         EditBox target;
@@ -31,10 +33,11 @@ public final class Client {
         boolean lobby, end;
         double cx,cy,cz;
         float startYaw,startPitch;
-        int focusTicks;
+        int focusTicks, pendingTicks;
         TableScreen(CompoundTag t) {super(Component.literal("Kseri"));view=t;targetDraft=t.getInt("target");}
         @Override protected void init() {
             if(camera==null && minecraft.player!=null && minecraft.level!=null) {
+                oldCameraType=minecraft.options.getCameraType();
                 oldCamera=minecraft.getCameraEntity();
                 if(oldCamera==null)oldCamera=minecraft.player;
                 camera=new ArmorStand(minecraft.level,oldCamera.getX(),oldCamera.getY(),oldCamera.getZ());
@@ -42,6 +45,7 @@ public final class Client {
                 cx=oldCamera.getX();cy=oldCamera.getY();cz=oldCamera.getZ();
                 startYaw=oldCamera.getYRot();startPitch=oldCamera.getXRot();
                 setCamera(cx,cy,cz,startYaw,startPitch);
+                minecraft.options.setCameraType(CameraType.FIRST_PERSON);
                 minecraft.setCameraEntity(camera);
             }
             widgets();
@@ -86,7 +90,7 @@ public final class Client {
         }
         void send(int type,int val) {
             if(pending)return;
-            pending=true;Net.action(type,val,view.getInt("rev"));
+            pending=true;pendingTicks=0;Net.action(type,val,view.getInt("rev"));
         }
         @Override public void tick() {
             super.tick();
@@ -95,23 +99,29 @@ public final class Client {
                 focusTicks=Math.min(14,focusTicks+1);
                 float t=focusTicks/14f,tween=t*t*(3-2*t);
                 float yaw=view.getInt("seat")==0?180:0;
-                setCamera(Mth.lerp(tween,cx,p.getX()+1),Mth.lerp(tween,cy,p.getY()+3.4),Mth.lerp(tween,cz,p.getZ()+1),
+                double distance=1.0/(0.82*Math.tan(Math.toRadians(minecraft.options.fov().get()/2.0)));
+                double cameraY=p.getY()+1+distance-camera.getEyeHeight();
+                setCamera(Mth.lerp(tween,cx,p.getX()+1),Mth.lerp(tween,cy,cameraY),Mth.lerp(tween,cz,p.getZ()+1),
                     startYaw+Mth.wrapDegrees(yaw-startYaw)*tween,Mth.lerp(tween,startPitch,90f));
             }
             if(animationTicks>0)animationTicks--;
+            if(pending && ++pendingTicks>60)pending=false;
         }
         @Override public boolean isPauseScreen(){return false;}
         @Override public void onClose(){minecraft.setScreen(null);}
         @Override public void removed() {
-            if(minecraft!=null && minecraft.getCameraEntity()==camera) minecraft.setCameraEntity(oldCamera!=null && !oldCamera.isRemoved()?oldCamera:minecraft.player);
+            if(minecraft!=null && minecraft.getCameraEntity()==camera) {
+                minecraft.setCameraEntity(oldCamera!=null && !oldCamera.isRemoved()?oldCamera:minecraft.player);
+                if(oldCameraType!=null)minecraft.options.setCameraType(oldCameraType);
+            }
             if(!remoteClose && minecraft!=null && minecraft.getConnection()!=null)Net.action(4,0,view.getInt("rev"));
             super.removed();
         }
-        int cardW(){return Math.max(19,Math.min(36,Math.min((width-20)/9,(height-30)/5)));}
+        int cardW(){return Math.max(19,Math.min(54,Math.min((width-20)/9,(height-30)/6)));}
         int cardH(){return cardW()*3/2;}
         int gap(){return 5;}
         int handX(int count){return (width-count*(cardW()+gap())+gap())/2;}
-        int handY(){return height-cardH()-19;}
+        int handY(){return height/2+(int)(height*.41)-cardH()-5;}
         static String rankLabel(int card) {int r=Game.rank(card);return switch(r){case 1->"A";case 11->"J";case 12->"Q";case 13->"K";default->Integer.toString(r);};}
         static final String[][] SUITS={
             {"0011100","0111110","0111110","1101011","1111111","1101011","0001000","0011100"},
@@ -172,7 +182,7 @@ public final class Client {
                 g.drawString(font,"Round: "+view.getInt("otherRound"),width-105,56,0xffffffff);
                 g.drawCenteredString(font,"Round "+view.getInt("roundNumber")+" / Goal "+view.getInt("target"),x,8,0xffffffff);
                 int other=view.getInt("otherCount");
-                for(int i=0;i<other;i++)card(g,handX(other)+i*(cardW()+gap()),24,-1,false);
+                for(int i=0;i<other;i++)card(g,handX(other)+i*(cardW()+gap()),height/2-(int)(height*.41)+5,-1,false);
                 int[] pile=view.getIntArray("pile");
                 if(view.getInt("deck")>0) {
                     card(g,x-cardW()*2,y-cardH()/2,-1,false);
