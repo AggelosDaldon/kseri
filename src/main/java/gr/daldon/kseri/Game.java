@@ -11,7 +11,10 @@ public final class Game {
     public final List<List<Integer>> hands = List.of(new ArrayList<>(), new ArrayList<>());
     public final int[] total = new int[2], round = new int[2], captured = new int[2];
     private final Random rng;
-    public int turn, roundNumber, moves, lastTaker = -1, winner = -1;
+    public int turn, starter=-1, roundNumber, moves, lastTaker = -1, winner = -1;
+    public record Capture(int seat,int count,int top,int xeri) {}
+    public final List<Capture> transfers=new ArrayList<>();
+    public final List<List<Integer>> xerias=List.of(new ArrayList<>(),new ArrayList<>());
     public boolean roundOver;
     public String event = "";
     public Game(int target, Random rng) {
@@ -34,25 +37,26 @@ public final class Game {
     public void nextRound() {
         if (winner != -1 || (roundNumber != 0 && !roundOver)) return;
         roundNumber++; moves=0; roundOver = false; lastTaker = -1;
-        Arrays.fill(round, 0); Arrays.fill(captured, 0);
+        Arrays.fill(round, 0); Arrays.fill(captured, 0); transfers.clear();xerias.forEach(List::clear);
         pile.clear(); deck.clear(); hands.forEach(List::clear);
         for (int i=0;i<52;i++) deck.add(i);
         Collections.shuffle(deck, rng);
         for (int i=0;i<4;i++) pile.add(draw());
-        turn = (roundNumber - 1) % 2;
+        starter=starter<0?rng.nextInt(2):1-starter;turn=starter;
         deal(); event = "New round";
     }
     private int draw() { return deck.remove(deck.size()-1); }
     private void deal() {
-        for(int i=0;i<HAND_SIZE;i++) for(int p=0;p<2;p++) if(!deck.isEmpty()) hands.get(p).add(draw());
+        for(int p:new int[]{turn,1-turn}) for(int i=0;i<HAND_SIZE;i++) if(!deck.isEmpty()) hands.get(p).add(draw());
     }
     public boolean play(int seat, int index) {
         if (roundOver || seat != turn || index < 0 || index >= hands.get(seat).size()) return false;
-        int card = hands.get(seat).remove(index); moves++;
+        transfers.clear();int card = hands.get(seat).remove(index); moves++;
         event = "Card played";
         if (!pile.isEmpty() && takes(card, pile.get(pile.size()-1))) {
             int bonus = xeri(card, pile);
-            pile.add(card); collect(seat);
+            pile.add(card); collect(seat,bonus);
+            if(bonus>0)xerias.get(seat).add(card);
             round[seat] += bonus; lastTaker = seat;
             event = bonus == 20 ? "Double Xeri! +20" : bonus == 10 ? "Xeri! +10" : "Cards captured";
         } else pile.add(card);
@@ -62,12 +66,13 @@ public final class Game {
         }
         return true;
     }
-    private void collect(int seat) {
+    private void collect(int seat,int bonus) {
+        if(!pile.isEmpty())transfers.add(new Capture(seat,pile.size(),pile.get(pile.size()-1),bonus));
         for (int c : pile) round[seat] += value(c);
         captured[seat] += pile.size(); pile.clear();
     }
     private void finishRound() {
-        if (!pile.isEmpty()) collect(lastTaker < 0 ? 1-turn : lastTaker);
+        if (!pile.isEmpty()) collect(lastTaker < 0 ? 1-turn : lastTaker,0);
         if(captured[0]!=captured[1]) round[captured[0]>captured[1]?0:1]+=4;
         for(int p=0;p<2;p++) total[p] += round[p];
         roundOver = true;

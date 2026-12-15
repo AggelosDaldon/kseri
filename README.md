@@ -1,4 +1,4 @@
-# Kseri 0.5.0 — Forge 1.20.1
+# Kseri 0.6.0 — Forge 1.20.1
 Java 17. Place a card mat made from paper and green carpet on your own furniture. Right-click for a normal Minecraft-style screen. No camera switching or world-space cards. The mat has a decorative deck.
 
 ## Gameplay
@@ -15,3 +15,5 @@ When a match is paused, the card mat changes to a scattered-card decorative mode
 Card ranks use bitmap corner lettering, traditional black clubs/spades and red diamonds/hearts, mirrored court portraits and ivory paper. No grass-block decoration. All cards are packed in a 512x1024 texture atlas.
 
 Version 0.5.0: Redesigned court art with mirrored pixel portraits and compact single-pip number cards; reserved rank corners. Original custom felt, rim and card textures with explicit UVs; paused mat uses four individually spaced cards, without overlapping surfaces. No slide animation.
+
+0.6.0: Random first starter, alternating rounds, sequential deals, captured-card stacks, visible Xeri cards, capture flight, cleaner GUI and thin flat felt. Custom audio cues use optional resource pack with files under assets/kseri/sounds; if missing, vanilla page-turn fallback is used. Place the pack in resourcepacks and enable on each client.

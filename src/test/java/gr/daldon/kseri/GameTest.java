@@ -20,9 +20,11 @@ public final class GameTest {
                     require(g.captured[0]+g.captured[1]+g.pile.size()+g.deck.size()+g.hands.get(0).size()+g.hands.get(1).size()==52);
                 }
                 require(g.captured[0]+g.captured[1]==52);
+                for(Game.Capture cap:g.transfers)if(cap.xeri()>0)require(g.xerias.get(cap.seat()).contains(cap.top()));
+                if(g.transfers.size()>1)require(g.transfers.get(g.transfers.size()-1).seat()==g.lastTaker);
                 require((g.round[0]+g.round[1]-12)%10==(g.captured[0]==g.captured[1]?0:4));
                 require(g.liveTotal(0)==g.total[0] && g.liveTotal(1)==g.total[1]);
-                if(g.winner<0) g.nextRound();
+                if(g.winner<0) {int starter=g.starter;g.nextRound();require(g.starter==1-starter && g.turn==g.starter);}
             }
             require(g.winner>=0 && g.total[g.winner]>=101);
         }

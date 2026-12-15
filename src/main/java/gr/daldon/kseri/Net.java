@@ -10,7 +10,7 @@ import net.minecraftforge.network.*;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class Net {
-    static final String VERSION="2";
+    static final String VERSION="3";
     public static final SimpleChannel CH=NetworkRegistry.newSimpleChannel(new ResourceLocation(Kseri.ID,"main"),()->VERSION,VERSION::equals,VERSION::equals);
     public record Action(int type,int value,int revision) {}
     public record View(CompoundTag tag) {}

@@ -5,8 +5,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.level.*;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -28,6 +26,10 @@ public final class Sessions {
         Game game;
         int revealTicks, revealSeat=-1, revealCard=-1;
         boolean opening;
+        int dealShown,dealTimer,dealTotal,dealFirst,captureTicks,captureIndex,cueSeq;
+        String cue="";
+        boolean dealing(){return dealShown<dealTotal;}
+        boolean busy(){return revealTicks>0||captureTicks>0||dealing();}
         final boolean[] paused=new boolean[2];
         int revealIndex;
         boolean isPaused(){return paused[0]||paused[1];}
@@ -76,13 +78,13 @@ public final class Sessions {
                 s.target=a.value();s.bot=a.type()==2;s.game=new Game(s.target,new Random());changed=true;
             }
         } else if(s.game!=null) {
-            if(a.type()==3 && s.revealTicks==0) changed=beginPlay(s,seat,a.value());
-            if(a.type()==5 && seat==0 && s.game.roundOver && s.game.winner<0) {s.game.nextRound();changed=true;}
-            if(a.type()==6 && seat==0 && s.game.winner>=0) {s.game=new Game(s.target,new Random());changed=true;}
+            if(a.type()==3 && !s.busy()) changed=beginPlay(s,seat,a.value());
+            if(a.type()==5 && !s.busy() && seat==0 && s.game.roundOver && s.game.winner<0) {s.game.nextRound();changed=true;}
+            if(a.type()==6 && !s.busy() && seat==0 && s.game.winner>=0) {s.game=new Game(s.target,new Random());changed=true;}
         }
         if(changed) {
-            if(a.type()==1 || a.type()==2 || a.type()==5 || a.type()==6) {s.opening=true;s.revealTicks=30;s.revealCard=-1;}
-            if(a.type()==3)playSound(p.server,s);
+            if(a.type()==1 || a.type()==2 || a.type()==5 || a.type()==6) {startDeal(s,true);}
+            if(a.type()==3)cue(s,"card_place");
             s.revision++;s.delay=14;publish(s,p.server);
         } else send(p,s,false);
     }
@@ -93,9 +95,24 @@ public final class Sessions {
         s.revealTicks=24;s.opening=false;
         return true;
     }
-    static void playSound(MinecraftServer server,Session s) {
-        ServerLevel level=server.getLevel(s.key.dim);
-        if(level!=null)level.playSound(null,s.key.pos,SoundEvents.BOOK_PAGE_TURN,SoundSource.BLOCKS,.65f,1.0f);
+    static void cue(Session s,String name){s.cue=name;s.cueSeq++;}
+    static void startDeal(Session s,boolean opening){
+        s.opening=opening;s.revealCard=-1;s.revealSeat=-1;s.revealTicks=0;
+        s.dealShown=0;s.dealFirst=s.game.turn;
+        s.dealTotal=s.game.hands.get(0).size()+s.game.hands.get(1).size()+(opening?4:0);
+        s.dealTimer=opening?15:3;
+        if(opening)cue(s,"shuffle");
+    }
+    static void beginCapture(Session s){
+        s.captureTicks=9;
+        Game.Capture cap=s.game.transfers.get(s.captureIndex);
+        cue(s,cap.xeri()>0?"xeri":"capture");
+    }
+    static void finishMove(Session s){
+        s.captureTicks=0;s.captureIndex=0;
+        s.game.transfers.clear();
+        if(!s.game.roundOver&&s.game.hands.get(0).size()==4&&s.game.hands.get(1).size()==4)startDeal(s,false);
+        s.delay=14;
     }
     static boolean isPaused(ServerLevel level,BlockPos pos) {
         Session s=TABLES.get(new Key(level.dimension(),pos));return s!=null&&s.isPaused();
@@ -128,17 +145,41 @@ public final class Sessions {
         t.putString("opponent",s.bot?"Computer":g==null?"Waiting":g.getGameProfile().getName());
         Game game=s.game;t.putBoolean("started",game!=null);
         if(game!=null) {
-            t.putBoolean("locked",s.revealTicks>0);t.putBoolean("opening",s.opening);t.putBoolean("initial",game.moves==0);
+            t.putBoolean("locked",s.busy());t.putBoolean("opening",s.opening);t.putBoolean("initial",game.moves==0);
+            t.putString("cue",s.cue);t.putInt("cueSeq",s.cueSeq);
+            t.putBoolean("dealing",s.dealing());
+            t.putInt("captureTicks",s.captureTicks);
+            if(s.captureTicks>0){
+                Game.Capture cap=game.transfers.get(s.captureIndex);
+                t.putInt("captureSeat",cap.seat());t.putInt("captureCount",cap.count());t.putInt("captureCard",cap.top());
+            }
+            t.putIntArray("myXeri",game.xerias.get(i).stream().mapToInt(Integer::intValue).toArray());
+            t.putIntArray("otherXeri",game.xerias.get(o).stream().mapToInt(Integer::intValue).toArray());
             t.putInt("revealTicks",s.revealTicks);t.putInt("revealIndex",s.revealIndex);
             t.putInt("played",s.revealCard);t.putInt("playedSeat",s.revealSeat);
-            t.putIntArray("hand",game.hands.get(i).stream().filter(card->s.revealCard<0 || s.revealSeat!=i || card!=s.revealCard).mapToInt(Integer::intValue).toArray());
-            t.putInt("otherCount",game.hands.get(o).size()-(s.revealCard>=0 && s.revealSeat==o?1:0));
-            t.putIntArray("pile",game.pile.stream().mapToInt(Integer::intValue).toArray());
-            t.putInt("deck",game.deck.size());t.putInt("turn",game.turn);t.putInt("roundNumber",game.roundNumber);
+            int mine=game.hands.get(i).size(),other=game.hands.get(o).size();
+            int[] visiblePile=game.pile.stream().mapToInt(Integer::intValue).toArray();
+            int remaining=game.deck.size();
+            if(s.dealing()){
+                int first=Math.min(4,s.dealShown),second=Math.max(0,Math.min(4,s.dealShown-4));
+                mine=Math.min(mine,i==s.dealFirst?first:second);other=Math.min(other,o==s.dealFirst?first:second);
+                if(s.opening)visiblePile=Arrays.copyOf(visiblePile,Math.min(visiblePile.length,Math.max(0,s.dealShown-8)));
+                remaining+=s.dealTotal-s.dealShown;
+            }else if(s.captureTicks>0&&game.hands.get(0).size()==4&&game.hands.get(1).size()==4){
+                mine=0;other=0;remaining+=8;
+            }
+            t.putIntArray("hand",game.hands.get(i).stream().limit(mine).filter(card->s.revealCard<0 || s.revealSeat!=i || card!=s.revealCard).mapToInt(Integer::intValue).toArray());
+            t.putInt("otherCount",other-(s.revealCard>=0 && s.revealSeat==o?1:0));
+            t.putIntArray("pile",visiblePile);
+            t.putInt("deck",remaining);t.putInt("turn",game.turn);t.putInt("roundNumber",game.roundNumber);
             t.putInt("myTotal",game.liveTotal(i));t.putInt("otherTotal",game.liveTotal(o));
             t.putInt("myRound",game.round[i]);t.putInt("otherRound",game.round[o]);
-            t.putInt("myCaptured",game.captured[i]);t.putInt("otherCaptured",game.captured[o]);
-            t.putBoolean("roundOver",game.roundOver);t.putInt("winner",game.winner);t.putString("event",game.event);
+            int myCount=game.captured[i],otherCount=game.captured[o];
+            if(s.captureTicks>0)for(int j=s.captureIndex;j<game.transfers.size();j++){
+                Game.Capture cap=game.transfers.get(j);if(cap.seat()==i)myCount-=cap.count();else otherCount-=cap.count();
+            }
+            t.putInt("myCaptured",myCount);t.putInt("otherCaptured",otherCount);
+            t.putBoolean("roundOver",game.roundOver&&!s.busy());t.putInt("winner",game.winner);t.putString("event",game.event);
         }
         Net.send(p,t);
     }
@@ -160,6 +201,21 @@ public final class Sessions {
             if(h==null||!h.isAlive()||(s.guest!=null&&(g==null||!g.isAlive()))) {close(s,server);continue;}
             if((!s.paused[0]&&!near(h,s.key))||(g!=null&&!s.paused[1]&&!near(g,s.key))) {close(s,server);continue;}
             if(s.isPaused())continue;
+            if(s.dealing()){
+                if(--s.dealTimer<=0){s.dealShown++;s.dealTimer=4;cue(s,"deal");
+                    if(!s.dealing()){s.opening=false;s.delay=14;}
+                    s.revision++;publish(s,server);
+                }
+                continue;
+            }
+            if(s.captureTicks>0){
+                if(--s.captureTicks==0){
+                    s.captureIndex++;
+                    if(s.captureIndex<s.game.transfers.size())beginCapture(s);else finishMove(s);
+                    s.revision++;publish(s,server);
+                }
+                continue;
+            }
             if(s.revealTicks>0) {
                 if(--s.revealTicks==0) {
                     if(s.revealCard>=0) {
@@ -167,12 +223,13 @@ public final class Sessions {
                         s.game.play(s.revealSeat,index);
                     }
                     s.revealCard=-1;s.revealSeat=-1;s.opening=false;
-                    s.revision++;s.delay=14;publish(s,server);
+                    if(!s.game.transfers.isEmpty()){s.captureIndex=0;beginCapture(s);}else finishMove(s);
+                    s.revision++;publish(s,server);
                 }
                 continue;
             }
             if(s.bot && s.game!=null && !s.game.roundOver && s.game.turn==1 && --s.delay<=0) {
-                if(beginPlay(s,1,s.game.botMove())) {playSound(server,s);s.revision++;publish(s,server);}
+                if(beginPlay(s,1,s.game.botMove())) {cue(s,"card_place");s.revision++;publish(s,server);}
             }
         }
     }
