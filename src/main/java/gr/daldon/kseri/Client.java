@@ -85,59 +85,12 @@ public final class Client {
             if(!remoteClose&&!ending&&minecraft!=null&&minecraft.getConnection()!=null)Net.action(7,0,view.getInt("rev"));
             super.removed();
         }
-        static String rankLabel(int card){return switch(Game.rank(card)){case 1->"A";case 11->"J";case 12->"Q";case 13->"K";default->Integer.toString(Game.rank(card));};}
-        static final String[][] SUITS={
-            {"0011100","0111110","0011100","1101011","1111111","1101011","0001000","0011100"},
-            {"0001000","0011100","0111110","1111111","0111110","0011100","0001000"},
-            {"0110110","1111111","1111111","0111110","0011100","0001000"},
-            {"0001000","0011100","0111110","1111111","1111111","0101010","0001000","0011100"}
-        };
-        void pip(GuiGraphics g,int suit,int x,int y,int scale){
-            String[] rows=SUITS[suit];
-            for(int j=0;j<rows.length;j++)for(int i=0;i<rows[j].length();i++)
-                if(rows[j].charAt(i)=='1')g.fill(x+i*scale,y+j*scale,x+(i+1)*scale,y+(j+1)*scale,0xff161616);
-        }
+        static final net.minecraft.resources.ResourceLocation CARD_ATLAS=new net.minecraft.resources.ResourceLocation("kseri","textures/gui/cards.png");
         void card(GuiGraphics g,int x,int y,int id,boolean hover){
-            int w=cardW(),h=cardH();
-            g.fill(x+2,y+2,x+w+2,y+h+2,0x77000000);
-            g.fill(x,y,x+w,y+h,hover?0xffe6bb58:0xff30271f);
-            g.pose().pushPose();g.pose().translate(x+1,y+1,0);g.pose().scale((w-2)/40f,(h-2)/60f,1);
-            g.fill(0,0,40,60,0xfff6f0df);
-            g.fill(1,1,39,59,0xffd7c6a5);g.fill(2,2,38,58,0xfffaf3e5);
-            if(id<0){
-                g.fill(3,3,37,57,0xff783e36);g.fill(5,5,35,55,0xff442a27);
-                for(int yy=7;yy<54;yy+=4)for(int xx=7;xx<34;xx+=4)if(((xx+yy)/4)%2==0)g.fill(xx,yy,xx+2,yy+2,0xffbd8654);
-                g.fill(15,24,25,36,0xffc7a46d);g.fill(17,26,23,34,0xff713b32);
-            }else{
-                int rank=Game.rank(id),suit=Game.suit(id);String r=rankLabel(id);
-                g.drawString(font,r,3,3,0xff161616,false);pip(g,suit,4,12,1);
-                g.pose().pushPose();g.pose().translate(40,60,0);g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(180));g.drawString(font,r,3,3,0xff161616,false);pip(g,suit,4,12,1);g.pose().popPose();
-                if(rank>=11)portrait(g,rank,suit);
-                else if(rank==1)pip(g,suit,13,22,2);
-                else {
-                    int rows=(rank+1)/2;
-                    if(rank<=3){for(int i=0;i<rank;i++)pip(g,suit,17,12+(i+1)*36/(rank+1)-3,1);}
-                    else for(int i=0;i<rank;i++){
-                        int px=(rank%2==1&&i==rank-1)?17:(i%2==0?11:23);
-                        int py=9+(i/2)*40/Math.max(1,rows-1);
-                        pip(g,suit,px,py,1);
-                    }
-                }
-            }
-            g.pose().popPose();
-        }
-        void portrait(GuiGraphics g,int rank,int suit){
-            int gold=0xffcf9e43,coat=rank==12?0xff8e3947:rank==13?0xff354c6d:0xff426953;
-            g.fill(11,10,29,50,0xffbfa879);g.fill(12,11,28,49,0xffe6d7b9);
-            for(int k=0;k<2;k++){
-                g.pose().pushPose();if(k==1){g.pose().translate(40,60,0);g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(180));}
-                g.fill(15,12,25,15,gold);g.fill(15,12,17,13,0xff66442c);g.fill(19,12,21,13,0xff66442c);g.fill(23,12,25,13,0xff66442c);
-                g.fill(15,15,25,22,0xff4c3025);g.fill(17,16,23,21,0xffdca77c);
-                g.fill(17,17,19,18,0xff171717);g.fill(21,17,23,18,0xff171717);
-                if(rank==13)g.fill(18,20,22,22,0xff4c3025);
-                g.fill(13,22,27,30,coat);g.fill(19,22,21,30,gold);g.fill(14,24,16,29,gold);g.fill(24,24,26,29,gold);
-                g.pose().popPose();
-            }
+            int w=cardW(),h=cardH(),tile=id<0?52:id;
+            g.fill(x+2,y+2,x+w+2,y+h+2,0x88000000);
+            if(hover)g.fill(x-1,y-1,x+w+1,y+h+1,0xffe6bb58);
+            g.blit(CARD_ATLAS,x,y,w,h,(tile%8)*64f,(tile/8)*96f,64,96,512,672);
         }
         @Override public boolean mouseClicked(double mx,double my,int button){
             if(super.mouseClicked(mx,my,button))return true;
