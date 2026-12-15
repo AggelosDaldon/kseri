@@ -9,6 +9,20 @@ public final class GameTest {
         require(Game.xeri(10,List.of(0))==0);
         require(Game.xeri(5,List.of(18))==10);
         require(Game.xeri(5,List.of(18,31))==0);
+        for(int kind=0;kind<3;kind++){
+            Game g=new Game(101,new Random(kind));
+            g.deck.clear();g.pile.clear();g.hands.forEach(List::clear);
+            g.turn=0;
+            if(kind==0){g.pile.add(5);g.hands.get(0).add(18);}
+            else if(kind==1){g.pile.addAll(List.of(5,6));g.hands.get(0).add(19);}
+            else{g.pile.addAll(List.of(5,6));g.hands.get(0).add(10);}
+            g.hands.get(1).add(12);
+            require(g.play(0,0)&&g.lastTaker==0);
+            int before=g.captured[0];
+            require(g.play(1,0)&&g.roundOver&&g.captured[0]==before+1);
+            require(g.transfers.get(0).seat()==0);
+            require(g.xerias.get(0).size()==(kind==0?1:0));
+        }
         for(int seed=0;seed<100;seed++) {
             Game g=new Game(101,new Random(seed));
             int rounds=0;

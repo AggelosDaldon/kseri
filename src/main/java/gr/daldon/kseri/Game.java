@@ -41,9 +41,10 @@ public final class Game {
         pile.clear(); deck.clear(); hands.forEach(List::clear);
         for (int i=0;i<52;i++) deck.add(i);
         Collections.shuffle(deck, rng);
-        for (int i=0;i<4;i++) pile.add(draw());
         starter=starter<0?rng.nextInt(2):1-starter;turn=starter;
-        deal(); event = "New round";
+        deal();
+        for (int i=0;i<4;i++) pile.add(draw());
+        event = "New round";
     }
     private int draw() { return deck.remove(deck.size()-1); }
     private void deal() {
