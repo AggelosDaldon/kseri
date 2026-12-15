@@ -1,4 +1,4 @@
-# Kseri 0.3.0 — Forge 1.20.1
+# Kseri 0.3.1 — Forge 1.20.1
 Java 17. Place a card mat made from paper and green carpet on your own furniture. Right-click for a normal Minecraft-style screen. No camera switching or world-space cards. The mat has a decorative deck.
 
 ## Gameplay
@@ -9,3 +9,5 @@ Java 17. Place a card mat made from paper and green carpet on your own furniture
 
 ## Assets
 Original procedural pixel cards and Minecraft default font; no MineVegas assets included. Previous table block ID retained, old table blocks become mats. Build with JDK 17 and Gradle 8.1.1 via gradle build. Both server and client require the same mod version.
+
+When a match is paused, the card mat changes to a scattered-card decorative model for all clients; resuming or ending restores the stacked deck. Decorative faces do not expose actual player cards. A saved paused model resets if its in-memory match no longer exists.

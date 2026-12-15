@@ -97,7 +97,21 @@ public final class Sessions {
         ServerLevel level=server.getLevel(s.key.dim);
         if(level!=null)level.playSound(null,s.key.pos,SoundEvents.BOOK_PAGE_TURN,SoundSource.BLOCKS,.65f,1.0f);
     }
+    static boolean isPaused(ServerLevel level,BlockPos pos) {
+        Session s=TABLES.get(new Key(level.dimension(),pos));return s!=null&&s.isPaused();
+    }
+    static void updateModel(Session s,MinecraftServer server,boolean paused) {
+        ServerLevel level=server.getLevel(s.key.dim);
+        if(level==null||!level.hasChunkAt(s.key.pos))return;
+        var state=level.getBlockState(s.key.pos);
+        if(!(state.getBlock() instanceof TableBlock))return;
+        if(state.getValue(TableBlock.PAUSED)!=paused) {
+            level.setBlock(s.key.pos,state.setValue(TableBlock.PAUSED,paused),net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
+        if(paused)level.scheduleTick(s.key.pos,state.getBlock(),40);
+    }
     static void publish(Session s,MinecraftServer server) {
+        updateModel(s,server,s.isPaused());
         ServerPlayer host=server.getPlayerList().getPlayer(s.host);
         if(host!=null) send(host,s,false);
         if(s.guest!=null) {ServerPlayer guest=server.getPlayerList().getPlayer(s.guest);if(guest!=null)send(guest,s,false);}
@@ -130,6 +144,7 @@ public final class Sessions {
     }
     static void close(Session s,MinecraftServer server) {
         TABLES.remove(s.key,s);SEATS.remove(s.host,s);
+        updateModel(s,server,false);
         if(s.guest!=null) SEATS.remove(s.guest,s);
         CompoundTag t=new CompoundTag();t.putBoolean("close",true);
         ServerPlayer h=server.getPlayerList().getPlayer(s.host);if(h!=null)Net.send(h,t);
