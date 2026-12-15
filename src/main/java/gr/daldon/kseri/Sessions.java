@@ -28,6 +28,9 @@ public final class Sessions {
         Game game;
         int revealTicks, revealSeat=-1, revealCard=-1;
         boolean opening;
+        final boolean[] paused=new boolean[2];
+        int revealIndex;
+        boolean isPaused(){return paused[0]||paused[1];}
         Session(Key key,UUID host) {this.key=key;this.host=host;}
         int seat(UUID id) {return host.equals(id)?0:id.equals(guest)?1:-1;}
     }
@@ -40,8 +43,12 @@ public final class Sessions {
         if(!near(p,k)) return;
         Session old=SEATS.get(p.getUUID());
         if(old!=null) {
-            if(old.key.equals(k)) {send(p,old,true);return;}
-            close(old,p.server);
+            if(old.key.equals(k)) {
+                old.paused[old.seat(p.getUUID())]=false;
+                old.revision++;send(p,old,true);publish(old,p.server);return;
+            }
+            p.displayClientMessage(Component.literal("Return to your Kseri mat to resume or end the match."),true);
+            return;
         }
         Session s=TABLES.get(k);
         if(s==null) {s=new Session(k,p.getUUID());TABLES.put(k,s);}
@@ -55,7 +62,12 @@ public final class Sessions {
         Session s=SEATS.get(p.getUUID());
         if(s==null) return;
         if(a.type()==4) {close(s,p.server);return;}
-        if(!near(p,s.key) || !p.isAlive() || a.revision()!=s.revision) {send(p,s,false);return;}
+        if(a.type()==7) {
+            if(s.game==null){close(s,p.server);return;}
+            int seat=s.seat(p.getUUID());s.paused[seat]=true;
+            s.revision++;publish(s,p.server);return;
+        }
+        if(s.isPaused() || !near(p,s.key) || !p.isAlive() || a.revision()!=s.revision) {send(p,s,false);return;}
         int seat=s.seat(p.getUUID()); boolean changed=false;
         if(s.game==null && seat==0) {
             if(a.type()==0 && a.value()>=1 && a.value()<=10000) {s.target=a.value();changed=true;}
@@ -77,7 +89,7 @@ public final class Sessions {
     static boolean beginPlay(Session s,int seat,int index) {
         Game g=s.game;
         if(g.roundOver || seat!=g.turn || index<0 || index>=g.hands.get(seat).size())return false;
-        s.revealCard=g.hands.get(seat).get(index);s.revealSeat=seat;
+        s.revealCard=g.hands.get(seat).get(index);s.revealSeat=seat;s.revealIndex=index;
         s.revealTicks=24;s.opening=false;
         return true;
     }
@@ -94,6 +106,7 @@ public final class Sessions {
         int i=s.seat(p.getUUID()), o=1-i;
         CompoundTag t=new CompoundTag();
         t.putBoolean("open",open);t.putLong("pos",s.key.pos.asLong());t.putInt("seat",i);t.putInt("rev",s.revision);
+        t.putBoolean("paused",s.isPaused());t.putBoolean("opponentPaused",s.paused[o]);
         t.putInt("target",s.target);t.putBoolean("guest",s.guest!=null);t.putBoolean("bot",s.bot);
         ServerPlayer h=p.server.getPlayerList().getPlayer(s.host);
         ServerPlayer g=s.guest==null?null:p.server.getPlayerList().getPlayer(s.guest);
@@ -101,7 +114,8 @@ public final class Sessions {
         t.putString("opponent",s.bot?"Computer":g==null?"Waiting":g.getGameProfile().getName());
         Game game=s.game;t.putBoolean("started",game!=null);
         if(game!=null) {
-            t.putBoolean("locked",s.revealTicks>0);t.putBoolean("opening",s.opening);
+            t.putBoolean("locked",s.revealTicks>0);t.putBoolean("opening",s.opening);t.putBoolean("initial",game.moves==0);
+            t.putInt("revealTicks",s.revealTicks);t.putInt("revealIndex",s.revealIndex);
             t.putInt("played",s.revealCard);t.putInt("playedSeat",s.revealSeat);
             t.putIntArray("hand",game.hands.get(i).stream().filter(card->s.revealCard<0 || s.revealSeat!=i || card!=s.revealCard).mapToInt(Integer::intValue).toArray());
             t.putInt("otherCount",game.hands.get(o).size()-(s.revealCard>=0 && s.revealSeat==o?1:0));
@@ -128,7 +142,9 @@ public final class Sessions {
         for(Session s:new ArrayList<>(TABLES.values())) {
             ServerPlayer h=server.getPlayerList().getPlayer(s.host);
             ServerPlayer g=s.guest==null?null:server.getPlayerList().getPlayer(s.guest);
-            if(h==null||!h.isAlive()||!near(h,s.key)||(s.guest!=null&&(g==null||!g.isAlive()||!near(g,s.key)))) {close(s,server);continue;}
+            if(h==null||!h.isAlive()||(s.guest!=null&&(g==null||!g.isAlive()))) {close(s,server);continue;}
+            if((!s.paused[0]&&!near(h,s.key))||(g!=null&&!s.paused[1]&&!near(g,s.key))) {close(s,server);continue;}
+            if(s.isPaused())continue;
             if(s.revealTicks>0) {
                 if(--s.revealTicks==0) {
                     if(s.revealCard>=0) {

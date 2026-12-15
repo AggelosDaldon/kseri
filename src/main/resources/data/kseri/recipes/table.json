@@ -1,1 +1,1 @@
-{"type":"minecraft:crafting_shaped","pattern":["WWW","PPP","S S"],"key":{"W":{"item":"minecraft:green_wool"},"P":{"item":"minecraft:spruce_planks"},"S":{"item":"minecraft:stick"}},"result":{"item":"kseri:table","count":1}}
+{"type":"minecraft:crafting_shaped","pattern":[" P "," W "],"key":{"P":{"item":"minecraft:paper"},"W":{"item":"minecraft:green_carpet"}},"result":{"item":"kseri:table","count":1}}

@@ -11,7 +11,7 @@ public final class Game {
     public final List<List<Integer>> hands = List.of(new ArrayList<>(), new ArrayList<>());
     public final int[] total = new int[2], round = new int[2], captured = new int[2];
     private final Random rng;
-    public int turn, roundNumber, lastTaker = -1, winner = -1;
+    public int turn, roundNumber, moves, lastTaker = -1, winner = -1;
     public boolean roundOver;
     public String event = "";
     public Game(int target, Random rng) {
@@ -33,7 +33,7 @@ public final class Game {
     public int liveTotal(int seat) { return total[seat] + (roundOver ? 0 : round[seat]); }
     public void nextRound() {
         if (winner != -1 || (roundNumber != 0 && !roundOver)) return;
-        roundNumber++; roundOver = false; lastTaker = -1;
+        roundNumber++; moves=0; roundOver = false; lastTaker = -1;
         Arrays.fill(round, 0); Arrays.fill(captured, 0);
         pile.clear(); deck.clear(); hands.forEach(List::clear);
         for (int i=0;i<52;i++) deck.add(i);
@@ -48,7 +48,7 @@ public final class Game {
     }
     public boolean play(int seat, int index) {
         if (roundOver || seat != turn || index < 0 || index >= hands.get(seat).size()) return false;
-        int card = hands.get(seat).remove(index);
+        int card = hands.get(seat).remove(index); moves++;
         event = "Card played";
         if (!pile.isEmpty() && takes(card, pile.get(pile.size()-1))) {
             int bonus = xeri(card, pile);
