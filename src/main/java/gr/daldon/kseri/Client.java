@@ -7,7 +7,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 
 public final class Client {
     public static void receive(CompoundTag t) {
@@ -21,31 +20,29 @@ public final class Client {
     static final class TableScreen extends Screen {
         CompoundTag view;
         boolean remoteClose, pending, ending, confirmEnd;
-        int targetDraft, pendingTicks, revealAge;
+        int targetDraft, pendingTicks;
         EditBox target;
-        TableScreen(CompoundTag t){super(Component.literal("Kseri"));view=t;targetDraft=t.getInt("target");syncAnimation();}
+        TableScreen(CompoundTag t){super(Component.literal("Kseri"));view=t;targetDraft=t.getInt("target");}
         boolean lobby(){return !view.getBoolean("started");}
         boolean end(){return view.getBoolean("roundOver");}
         boolean paused(){return view.getBoolean("paused");}
         boolean host(){return view.getInt("seat")==0;}
         boolean canPlay(){return !lobby()&&!end()&&!paused()&&!view.getBoolean("locked")&&!pending&&!confirmEnd&&view.getInt("turn")==view.getInt("seat");}
-        int pw(){return Math.min(width-12,440);}
-        int ph(){return Math.min(height-12,278);}
+        int pw(){return Math.min(width-12,480);}
+        int ph(){return Math.min(height-12,300);}
         int left(){return (width-pw())/2;}
         int top(){return (height-ph())/2;}
-        int cardW(){return Math.max(19,Math.min(45,Math.min((pw()-20)/5,(ph()-64)/5)));}
+        int cardW(){return Math.max(12,Math.min(56,Math.min((pw()-112)/5,(ph()-76)*2/9)));}
         int cardH(){return cardW()*3/2;}
         int gap(){return Math.max(3,cardW()/8);}
-        int handX(int count){return (width-count*(cardW()+gap())+gap())/2;}
-        int handY(){return top()+ph()-cardH()-22;}
+        int handX(int count){return (width-count*(cardW()+gap())+gap())/2-12;}
+        int handY(){return top()+ph()-cardH()-19;}
         int otherY(){return top()+36;}
-        int centerY(){return top()+ph()/2-cardH()/2;}
+        int centerY(){return top()+ph()/2-cardH()/2+5;}
         @Override protected void init(){widgets();}
-        void syncAnimation(){revealAge=Math.max(0,24-view.getInt("revealTicks"));}
         void update(CompoundTag t){
             boolean rebuild=lobby()!=!t.getBoolean("started")||view.getBoolean("guest")!=t.getBoolean("guest")||end()!=t.getBoolean("roundOver")||view.getInt("winner")!=t.getInt("winner")||paused()!=t.getBoolean("paused");
-            boolean newReveal=view.getInt("played")!=t.getInt("played")||view.getInt("playedSeat")!=t.getInt("playedSeat")||paused()!=t.getBoolean("paused");
-            view=t;pending=false;if(newReveal)syncAnimation();if(rebuild&&minecraft!=null)widgets();
+            view=t;pending=false;if(rebuild&&minecraft!=null)widgets();
         }
         void widgets(){
             clearWidgets();target=null;int x=width/2,y=height/2;
@@ -73,7 +70,6 @@ public final class Client {
         void send(int type,int val){if(pending)return;pending=true;pendingTicks=0;Net.action(type,val,view.getInt("rev"));}
         @Override public void tick(){
             super.tick();
-            if(view.getBoolean("locked")&&!paused()&&view.getInt("played")>=0)revealAge=Math.min(24,revealAge+1);
             if(pending&&++pendingTicks>60)pending=false;
         }
         @Override public boolean isPauseScreen(){return false;}
@@ -90,7 +86,23 @@ public final class Client {
             int w=cardW(),h=cardH(),tile=id<0?52:id;
             g.fill(x+2,y+2,x+w+2,y+h+2,0x88000000);
             if(hover)g.fill(x-1,y-1,x+w+1,y+h+1,0xffe6bb58);
-            g.blit(CARD_ATLAS,x,y,w,h,(tile%8)*64f,(tile/8)*96f,64,96,512,672);
+            g.blit(CARD_ATLAS,x,y,w,h,(tile%8)*64f,(tile/8)*96f,64,96,512,1024);
+        }
+        // Only the top face is exposed. Lower cards show their backs/edges,
+        // and a single card never receives a fake stack underneath it.
+        void stack(GuiGraphics g,int x,int y,int count,int topCard){
+            for(int i=Math.min(3,count)-1;i>=1;i--)card(g,x-i*3,y+i*2,-1,false);
+            if(count>0)card(g,x,y,topCard,false);
+        }
+        void deckCounter(GuiGraphics g,int x,int y,int count){
+            int w=cardW(),h=cardH();
+            if(count>0)stack(g,x,y,count,-1);
+            else {g.fill(x,y,x+w,y+h,0xff1a382a);g.fill(x,y,x+w,y+1,0xff658069);}
+            String number=Integer.toString(count);
+            int sw=font.width(number)+8,sy=y+h/2-7;
+            g.fill(x+(w-sw)/2,sy,x+(w+sw)/2,sy+14,0xe0221816);
+            g.drawCenteredString(font,number,x+w/2,sy+3,0xffffffff);
+            g.drawCenteredString(font,"Deck",x+w/2,y+h+8,0xffe6d9bb);
         }
         @Override public boolean mouseClicked(double mx,double my,int button){
             if(super.mouseClicked(mx,my,button))return true;
@@ -98,7 +110,7 @@ public final class Client {
                 int[] h=view.getIntArray("hand");
                 for(int i=0;i<h.length;i++){
                     int x=handX(h.length)+i*(cardW()+gap()),y=handY();
-                    if(mx>=x&&mx<x+cardW()&&my>=y-4&&my<y+cardH()){send(3,i);return true;}
+                    if(mx>=x&&mx<x+cardW()&&my>=y&&my<y+cardH()){send(3,i);return true;}
                 }
             }return false;
         }
@@ -107,9 +119,11 @@ public final class Client {
             g.fill(x+3,y+3,x+w-3,y+h-3,fill);
         }
         void score(GuiGraphics g,String name,int x,int y,int total,int round,int captured){
-            g.drawString(font,name.length()>16?name.substring(0,16):name,x,y,0xfff3d9a3,false);
-            g.drawString(font,"Total "+total+"  Round "+round,x,y+10,0xfff5efdf,false);
-            g.drawString(font,"Cards "+captured,x,y+20,0xffc0d0b4,false);
+            String shown=font.plainSubstrByWidth(name,70);
+            g.drawString(font,shown,x,y,0xfff3d9a3,false);
+            g.drawString(font,"Total: "+total,x,y+10,0xfff5efdf,false);
+            g.drawString(font,"Round: "+round,x,y+20,0xfff5efdf,false);
+            g.drawString(font,"Cards: "+captured,x,y+30,0xffc0d0b4,false);
         }
         @Override public void render(GuiGraphics g,int mx,int my,float partial){
             renderBackground(g);int x=width/2,y=height/2,L=left(),T=top(),W=pw(),H=ph();
@@ -118,45 +132,40 @@ public final class Client {
             g.fill(L+7,T+32,L+W-7,T+H-7,0xff265a40);
             for(int yy=T+34;yy<T+H-8;yy+=4)for(int xx=L+9;xx<L+W-8;xx+=4)
                 if(((xx+yy)/4)%2==0)g.fill(xx,yy,xx+1,yy+1,0xff2a6145);
-            g.drawCenteredString(font,"KSERI",x,T+9,0xfff4dbab);
+            if(lobby()||W>=350)g.drawCenteredString(font,"KSERI",x,T+9,0xfff4dbab);
             if(lobby()){
                 g.drawCenteredString(font,host()?"Points to win (1 - 10000)":"Waiting for host",x,y-33,0xfff2e7d2);
                 if(!host())g.drawCenteredString(font,view.getString("host"),x,y-10,0xfff2e7d2);
                 else if(targetDraft<1||targetDraft>10000)g.drawCenteredString(font,"Invalid target",x,y+56,0xffff8888);
             }else{
                 String opponent=host()?view.getString("opponent"):view.getString("host");
-                score(g,opponent,L+10,T+36,view.getInt("otherTotal"),view.getInt("otherRound"),view.getInt("otherCaptured"));
-                score(g,"You",L+10,T+H-38,view.getInt("myTotal"),view.getInt("myRound"),view.getInt("myCaptured"));
+                score(g,opponent,L+W-79,T+36,view.getInt("otherTotal"),view.getInt("otherRound"),view.getInt("otherCaptured"));
+                score(g,"You",L+W-79,T+H-58,view.getInt("myTotal"),view.getInt("myRound"),view.getInt("myCaptured"));
                 g.drawString(font,"Round "+view.getInt("roundNumber")+" / "+view.getInt("target")+" pts",L+8,T+10,0xfff0e2c6,false);
                 int other=view.getInt("otherCount");
                 for(int i=0;i<other;i++)card(g,handX(other)+i*(cardW()+gap()),otherY(),-1,false);
-                int[] pile=view.getIntArray("pile");int played=view.getInt("played");
-                int shown=view.getBoolean("initial")?Math.min(4,pile.length):Math.min(1,pile.length);
-                int count=shown+(played>=0?1:0),yy=centerY(),xx=handX(count);
-                if(view.getInt("deck")>0){
-                    int dx=L+10;card(g,dx,yy,-1,false);
-                    g.drawCenteredString(font,Integer.toString(view.getInt("deck")),dx+cardW()/2,yy+cardH()+3,0xffe3d3b6);
+                int[] pile=view.getIntArray("pile");
+                int played=view.getInt("played"),count=pile.length+(played>=0?1:0),yy=centerY();
+                deckCounter(g,L+13,yy,view.getInt("deck"));
+                if(view.getBoolean("initial")&&played<0){
+                    int shown=Math.min(4,pile.length),xx=handX(shown);
+                    for(int i=0;i<shown;i++)card(g,xx+i*(cardW()+gap()),yy,pile[i],false);
+                }else if(count>0){
+                    int topCard=played>=0?played:pile[pile.length-1];
+                    stack(g,x-cardW()/2,yy,count,topCard);
+                }else{
+                    g.drawCenteredString(font,"Empty pile",x,yy+cardH()/2,0xffe5e0d0);
                 }
-                for(int i=0;i<shown;i++)card(g,xx+i*(cardW()+gap()),yy,pile[pile.length-shown+i],false);
-                if(played>=0){
-                    boolean mine=view.getInt("playedSeat")==view.getInt("seat");
-                    int n=(mine?view.getIntArray("hand").length:other)+1;
-                    int from=handX(n)+Math.min(n-1,view.getInt("revealIndex"))*(cardW()+gap());
-                    float t=Mth.clamp((revealAge+(paused()?0:partial))/9f,0f,1f);t=t*t*(3-2*t);
-                    int dest=xx+shown*(cardW()+gap());
-                    card(g,(int)Mth.lerp(t,from,dest),(int)Mth.lerp(t,mine?handY():otherY(),yy),played,true);
-                }
-                if(count==0)g.drawCenteredString(font,"Empty pile",x,yy+cardH()/2,0xffe5e0d0);
-                else g.drawCenteredString(font,played>=0?"Card played":pile.length+" on pile",x,yy+cardH()+4,0xffe5e0d0);
+                if(count>0)g.drawCenteredString(font,count+(count==1?" card":" cards")+" on pile",x,yy+cardH()+8,0xffe5e0d0);
                 int[] hand=view.getIntArray("hand");
                 for(int i=0;i<hand.length;i++){
                     int hx=handX(hand.length)+i*(cardW()+gap()),hy=handY();
-                    boolean hover=canPlay()&&mx>=hx&&mx<hx+cardW()&&my>=hy-4&&my<hy+cardH();
-                    card(g,hx,hy-(hover?4:0),hand[i],hover);
+                    boolean hover=canPlay()&&mx>=hx&&mx<hx+cardW()&&my>=hy&&my<hy+cardH();
+                    card(g,hx,hy,hand[i],hover);
                 }
                 String status=end()?"Round complete":paused()?"Game paused":view.getBoolean("opening")?"Opening cards":view.getBoolean("locked")?"Showing played card":view.getInt("turn")==view.getInt("seat")?"Your turn":opponent+"'s turn";
                 g.drawCenteredString(font,status,x,T+H-13,0xfff5d894);
-                if(!end()&&!paused()&&!view.getBoolean("locked"))g.drawCenteredString(font,view.getString("event"),x,yy+cardH()+14,0xffe6d7b8);
+                if(!end()&&!paused()&&!view.getBoolean("locked"))g.drawCenteredString(font,view.getString("event"),x,yy-11,0xffe6d7b8);
                 if(end()&&!paused()){
                     frame(g,x-94,y-39,188,86,0xff382a22);
                     int winner=view.getInt("winner");

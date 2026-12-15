@@ -22,7 +22,7 @@ public final class TableBlock extends Block {
         super.onRemove(s,l,p,n,moving);
     }
     @Override public VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){
-        return s.getValue(PAUSED)?box(0,0,0,16,1.6,16):Shapes.or(box(0,0,0,16,1,16),box(5,1,3,11,2.2,12));
+        return s.getValue(PAUSED)?box(1,0,1,15,1.15,15):Shapes.or(box(1,0,1,15,1,15),box(5,1,3.5,11,2.5,12.5));
     }
     @Override public void tick(BlockState state,ServerLevel level,BlockPos pos,RandomSource random){
         // A saved paused model must not remain after the in-memory match is gone.
