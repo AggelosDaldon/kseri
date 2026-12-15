@@ -1,1 +1,14 @@
-{"block.kseri.table":"Xeri Card Mat"}
+{
+  "block.kseri.table": "Xeri Card Mat",
+  "book.kseri.guide.0": "XERI\nA beginner's guide\n\nLearn the rules, scoring and how to play at the Xeri Card Mat.\n\nPlay against a friend or the computer.",
+  "book.kseri.guide.1": "1. Getting started\n\nRight-click the card mat. Choose a target score (101 by default). Start against the computer or wait for a friend to join.",
+  "book.kseri.guide.2": "2. The deal\n\nEach player receives 4 cards. Four more are placed face up on the table. The first player is random; starting players alternate each round.",
+  "book.kseri.guide.3": "3. Your turn\n\nClick one card in your hand. If its rank matches the top card, you collect the entire pile. Otherwise your card stays on top.",
+  "book.kseri.guide.4": "4. The jack\n\nA jack (J) collects the whole pile, whatever the top card is. If the table is empty, the jack stays there.\n\nSave jacks for useful captures.",
+  "book.kseri.guide.5": "5. Xeri\n\nWhen exactly one card lies on the table, match its rank to score a Xeri (+10).\n\nExample: 7 on a lone 7. A jack on a lone jack scores +20.",
+  "book.kseri.guide.6": "A jack on a lone card of a different rank captures it, but is NOT a Xeri.\n\nXeri bonuses are added to the normal points of the captured cards.",
+  "book.kseri.guide.7": "6. Card points\n\n2 of clubs: 2 points\n10 of diamonds: 2 points\nEach ace: 1 point\nEach jack: 1 point\nAll other cards: 0\n\nXeri: +10\nJack Xeri: +20",
+  "book.kseri.guide.8": "7. End of a round\n\nWhen both hands are empty, deal four more cards each until the deck runs out. The last player to capture gets the remaining pile.",
+  "book.kseri.guide.9": "8. Bonus & winner\n\nMost captured cards: +4 points (no bonus on a tie).\n\nAt round end, the leading player wins if their total reaches the target. Ties continue.",
+  "book.kseri.guide.10": "9. Tips\n\nWatch the number of cards on the table. Avoid leaving easy Xeri chances. Keep track of jacks and valuable cards.\n\nEsc pauses; click the mat to resume."
+}

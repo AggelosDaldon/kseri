@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:book"
+    },
+    {
+      "item": "minecraft:paper"
+    }
+  ],
+  "result": {
+    "item": "minecraft:written_book",
+    "count": 1,
+    "nbt": {
+      "title": "Xeri Guide",
+      "author": "Xeri",
+      "resolved": 1,
+      "generation": 0,
+      "pages": [
+        "{\"translate\":\"book.kseri.guide.0\"}",
+        "{\"translate\":\"book.kseri.guide.1\"}",
+        "{\"translate\":\"book.kseri.guide.2\"}",
+        "{\"translate\":\"book.kseri.guide.3\"}",
+        "{\"translate\":\"book.kseri.guide.4\"}",
+        "{\"translate\":\"book.kseri.guide.5\"}",
+        "{\"translate\":\"book.kseri.guide.6\"}",
+        "{\"translate\":\"book.kseri.guide.7\"}",
+        "{\"translate\":\"book.kseri.guide.8\"}",
+        "{\"translate\":\"book.kseri.guide.9\"}",
+        "{\"translate\":\"book.kseri.guide.10\"}"
+      ]
+    }
+  }
+}

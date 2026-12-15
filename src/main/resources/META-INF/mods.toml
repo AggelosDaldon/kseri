@@ -3,7 +3,7 @@ loaderVersion="[47,)"
 license="All Rights Reserved"
 [[mods]]
 modId="kseri"
-version="0.6.1"
+version="0.6.2"
 displayName="Xeri"
 authors="AggelosDaldon"
 description='''Play Greek Xeri at an interactive card table.'''

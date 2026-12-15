@@ -32,6 +32,6 @@ public final class Kseri {
         MinecraftForge.EVENT_BUS.register(Sessions.class);
     }
     private void tab(BuildCreativeModeTabContentsEvent e) {
-        if(e.getTabKey()==CreativeModeTabs.FUNCTIONAL_BLOCKS) e.accept(TABLE_ITEM);
+        if(e.getTabKey()==CreativeModeTabs.FUNCTIONAL_BLOCKS) { e.accept(TABLE_ITEM); e.accept(GuideBook.create()); }
     }
 }

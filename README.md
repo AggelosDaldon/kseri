@@ -1,4 +1,4 @@
-# Xeri 0.6.1 — Forge 1.20.1
+# Xeri 0.6.2 — Forge 1.20.1
 Java 17. Place a card mat made from paper and green carpet on your own furniture. Right-click for a normal Minecraft-style screen. No camera switching or world-space cards. The mat has a decorative deck.
 
 ## Gameplay
@@ -19,3 +19,5 @@ Version 0.5.0: Redesigned court art with mirrored pixel portraits and compact si
 0.6.0: Random first starter, alternating rounds, sequential deals, captured-card stacks, visible Xeri cards, capture flight, cleaner GUI and thin flat felt. Audio cues use registered custom sound events. The distributable jar must contain the five original OGG files under assets/kseri/sounds; there is no vanilla fallback.
 
 0.6.1: Xeri display name, centered right-side turn indicator, compact pile count and no redundant Xeri label. Computer waits 100 server ticks after each round's opening deal before its first move. Internal mod ID remains kseri for world compatibility.
+
+0.6.2: Card placement volume increased by 25% and capture/rustling by 35%, with the other original cues unchanged. Craft a Xeri Guide with a book and paper, or find it in Functional Blocks in creative. Eleven read-only pages explain setup, the deal, captures, Xeri, scoring and round flow, localized in English and Greek.

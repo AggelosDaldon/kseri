@@ -1,1 +1,49 @@
-{"card_place":{"replace":true,"sounds":[{"name":"kseri:card_place","stream":false}]},"shuffle":{"replace":true,"sounds":[{"name":"kseri:shuffle","stream":false}]},"deal":{"replace":true,"sounds":[{"name":"kseri:deal","stream":false}]},"capture":{"replace":true,"sounds":[{"name":"kseri:capture","stream":false}]},"xeri":{"replace":true,"sounds":[{"name":"kseri:xeri","stream":false}]}}
+{
+  "card_place": {
+    "replace": true,
+    "sounds": [
+      {
+        "name": "kseri:card_place",
+        "stream": false,
+        "volume": 1.25
+      }
+    ]
+  },
+  "shuffle": {
+    "replace": true,
+    "sounds": [
+      {
+        "name": "kseri:shuffle",
+        "stream": false
+      }
+    ]
+  },
+  "deal": {
+    "replace": true,
+    "sounds": [
+      {
+        "name": "kseri:deal",
+        "stream": false
+      }
+    ]
+  },
+  "capture": {
+    "replace": true,
+    "sounds": [
+      {
+        "name": "kseri:capture",
+        "stream": false,
+        "volume": 1.35
+      }
+    ]
+  },
+  "xeri": {
+    "replace": true,
+    "sounds": [
+      {
+        "name": "kseri:xeri",
+        "stream": false
+      }
+    ]
+  }
+}
