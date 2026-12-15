@@ -68,6 +68,7 @@ public final class Game {
     }
     private void finishRound() {
         if (!pile.isEmpty()) collect(lastTaker < 0 ? 1-turn : lastTaker);
+        if(captured[0]!=captured[1]) round[captured[0]>captured[1]?0:1]+=4;
         for(int p=0;p<2;p++) total[p] += round[p];
         roundOver = true;
         if (Math.max(total[0],total[1]) >= target && total[0] != total[1])

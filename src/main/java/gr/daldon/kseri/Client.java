@@ -99,10 +99,12 @@ public final class Client {
                 focusTicks=Math.min(14,focusTicks+1);
                 float t=focusTicks/14f,tween=t*t*(3-2*t);
                 float yaw=view.getInt("seat")==0?180:0;
-                double distance=1.0/(0.82*Math.tan(Math.toRadians(minecraft.options.fov().get()/2.0)));
-                double cameraY=p.getY()+1+distance-camera.getEyeHeight();
-                setCamera(Mth.lerp(tween,cx,p.getX()+1),Mth.lerp(tween,cy,cameraY),Mth.lerp(tween,cz,p.getZ()+1),
-                    startYaw+Mth.wrapDegrees(yaw-startYaw)*tween,Mth.lerp(tween,startPitch,90f));
+                double dist=.95/Math.tan(Math.toRadians(minecraft.options.fov().get()/2.0));
+                double pitch=58.0;
+                double cameraY=p.getY()+1+dist*Math.sin(Math.toRadians(pitch))-camera.getEyeHeight();
+                double cameraZ=p.getZ()+.5+(view.getInt("seat")==0?1:-1)*dist*Math.cos(Math.toRadians(pitch));
+                setCamera(Mth.lerp(tween,cx,p.getX()+.5),Mth.lerp(tween,cy,cameraY),Mth.lerp(tween,cz,cameraZ),
+                    startYaw+Mth.wrapDegrees(yaw-startYaw)*tween,Mth.lerp(tween,startPitch,(float)pitch));
             }
             if(animationTicks>0)animationTicks--;
             if(pending && ++pendingTicks>60)pending=false;
@@ -146,13 +148,47 @@ public final class Client {
                     if(((xx-x+yy-y)/4)%2==0)g.fill(xx,yy,xx+2,yy+2,0xff986a49);
             } else {
                 g.drawString(font,rankLabel(id),x+3,y+3,0xff121212,false);
-                int scale=w>=29?2:1;
-                suit(g,id,x+(w-7*scale)/2,y+(h-SUITS[Game.suit(id)].length*scale)/2+2,scale);
+                g.fill(x+2,y+12,x+w-2,y+13,0xffbda877);
+                g.fill(x+2,y+h-13,x+w-2,y+h-12,0xffbda877);
+                String rank=rankLabel(id);
+                g.drawString(font,rank,x+w-3-font.width(rank),y+h-10,0xff121212,false);
+                int r=Game.rank(id);
+                if(r>=11) portrait(g,x+3,y+14,w-6,h-28,r,id);
+                else if(r==1) {
+                    int scale=w>=35?3:w>=25?2:1;
+                    suit(g,id,x+(w-7*scale)/2,y+(h-SUITS[Game.suit(id)].length*scale)/2,scale);
+                } else {
+                    int scale=1;
+                    int cols=r<=3?1:2,rows=(r+cols-1)/cols;
+                    int area=Math.max(1,h-28);
+                    for(int i=0;i<r;i++){
+                        int row=i/cols,col=i%cols;
+                        int cx=(i==r-1&&r%cols==1)?x+w/2:x+(col+1)*w/(cols+1);
+                        int yy=y+14+(row+1)*area/(rows+1);
+                        suit(g,id,cx-7*scale/2,yy-3*scale,scale);
+                    }
+                }
+            }
+        }
+        void portrait(GuiGraphics g,int x,int y,int w,int h,int rank,int id) {
+            if(h<16 || w<12){suit(g,id,x+w/2-3,y+h/2-3,1);return;}
+            int u=Math.max(1,Math.min(w/12,h/16));int a=x+(w-12*u)/2,b=y+(h-16*u)/2;
+            int gold=0xffd5a744,red=rank==12?0xff7c2638:rank==13?0xff29435c:0xff385845;
+            int skin=0xffd6a477,dark=0xff3d2923;
+            for(int mirror=0;mirror<2;mirror++){
+                g.pose().pushPose();
+                if(mirror==1){g.pose().translate(2*a+12*u,2*b+16*u,0);g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(180));}
+                g.fill(a+3*u,b,a+9*u,b+2*u,gold);
+                if(rank!=11){g.fill(a+3*u,b,a+4*u,b+u,dark);g.fill(a+5*u,b,a+7*u,b+u,dark);g.fill(a+8*u,b,a+9*u,b+u,dark);}
+                g.fill(a+3*u,b+2*u,a+9*u,b+6*u,dark);g.fill(a+4*u,b+2*u,a+8*u,b+5*u,skin);
+                g.fill(a+5*u,b+3*u,a+6*u,b+4*u,0xff171717);g.fill(a+7*u,b+3*u,a+8*u,b+4*u,0xff171717);
+                g.fill(a+2*u,b+6*u,a+10*u,b+8*u,red);g.fill(a+5*u,b+6*u,a+7*u,b+8*u,gold);
+                g.fill(a+u,b+3*u,a+2*u,b+8*u,gold);g.pose().popPose();
             }
         }
         @Override public boolean mouseClicked(double mx,double my,int button) {
             if(super.mouseClicked(mx,my,button))return true;
-            if(button==0 && !lobby && !end && view.getInt("turn")==view.getInt("seat") && !pending) {
+            if(button==0 && !lobby && !end && view.getInt("turn")==view.getInt("seat") && !pending && !view.getBoolean("locked")) {
                 int[] h=view.getIntArray("hand");
                 for(int i=0;i<h.length;i++) {
                     int x=handX(h.length)+i*(cardW()+gap()),y=handY();
@@ -184,25 +220,26 @@ public final class Client {
                 int other=view.getInt("otherCount");
                 for(int i=0;i<other;i++)card(g,handX(other)+i*(cardW()+gap()),height/2-(int)(height*.41)+5,-1,false);
                 int[] pile=view.getIntArray("pile");
+                int played=view.getInt("played");
                 if(view.getInt("deck")>0) {
-                    card(g,x-cardW()*2,y-cardH()/2,-1,false);
-                    g.drawCenteredString(font,Integer.toString(view.getInt("deck")),x-cardW()*2+cardW()/2,y+cardH()/2+3,0xffffffff);
+                    card(g,Math.max(3,x-cardW()*3-gap()*2),y-cardH()/2,-1,false);
+                    g.drawCenteredString(font,Integer.toString(view.getInt("deck")),Math.max(3,x-cardW()*3-gap()*2)+cardW()/2,y+cardH()/2+3,0xffffffff);
                 }
-                if(pile.length>0) {
-                    int xx=x-cardW()/2,yy=y-cardH()/2;
-                    for(int i=Math.max(0,pile.length-4);i<pile.length;i++) {
-                        int d=pile.length-1-i;
-                        card(g,xx-d*3,yy+d*2+(i==pile.length-1?animationTicks:0),pile[i],false);
-                    }
-                    g.drawCenteredString(font,pile.length+" on table",x,y+cardH()/2+7,0xffffffff);
+                if(pile.length>0 || played>=0) {
+                    int shown=Math.min(4,pile.length);
+                    int n=shown+(played>=0?1:0);
+                    int xx=handX(n),yy=y-cardH()/2;
+                    for(int i=0;i<shown;i++)card(g,xx+i*(cardW()+gap()),yy,pile[pile.length-shown+i],false);
+                    if(played>=0)card(g,xx+shown*(cardW()+gap()),yy-3,played,true);
+                    g.drawCenteredString(font,played>=0?"Card played":pile.length+" on table",x,y+cardH()/2+7,0xffffffff);
                 } else g.drawCenteredString(font,"Empty pile",x,y-3,0xffeeeeee);
                 int[] hand=view.getIntArray("hand");
                 for(int i=0;i<hand.length;i++) {
                     int xx=handX(hand.length)+i*(cardW()+gap()),yy=handY();
-                    boolean hover=!end&&view.getInt("seat")==view.getInt("turn")&&mx>=xx&&mx<xx+cardW()&&my>=yy-5&&my<yy+cardH();
+                    boolean hover=!end&&!view.getBoolean("locked")&&view.getInt("seat")==view.getInt("turn")&&mx>=xx&&mx<xx+cardW()&&my>=yy-5&&my<yy+cardH();
                     card(g,xx,yy-(hover?5:0),hand[i],hover);
                 }
-                g.drawCenteredString(font,end?"Round complete":view.getInt("turn")==view.getInt("seat")?"Your turn":opponent+"'s turn",x,height-13,0xfff4d38c);
+                g.drawCenteredString(font,end?"Round complete":view.getBoolean("opening")?"Opening cards":view.getBoolean("locked")?"Showing played card":view.getInt("turn")==view.getInt("seat")?"Your turn":opponent+"'s turn",x,height-13,0xfff4d38c);
                 if(!end)g.drawCenteredString(font,view.getString("event"),x,y+cardH()/2+19,0xfff4d38c);
                 if(end) {
                     panel(g,x-90,y-35,180,82);

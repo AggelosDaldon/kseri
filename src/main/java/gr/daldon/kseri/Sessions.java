@@ -26,11 +26,13 @@ public final class Sessions {
         boolean bot;
         int target=101, revision=0, delay;
         Game game;
+        int revealTicks, revealSeat=-1, revealCard=-1;
+        boolean opening;
         Session(Key key,UUID host) {this.key=key;this.host=host;}
         int seat(UUID id) {return host.equals(id)?0:id.equals(guest)?1:-1;}
     }
     static boolean near(ServerPlayer p,Key k) {
-        return p.level().dimension().equals(k.dim) && p.distanceToSqr(k.pos.getX()+1,k.pos.getY()+.5,k.pos.getZ()+1)<64;
+        return p.level().dimension().equals(k.dim) && p.distanceToSqr(k.pos.getX()+.5,k.pos.getY()+.5,k.pos.getZ()+.5)<64;
     }
     static void open(ServerPlayer p,BlockPos pos) {
         if(!p.isAlive() || p.isSpectator()) return;
@@ -62,14 +64,22 @@ public final class Sessions {
                 s.target=a.value();s.bot=a.type()==2;s.game=new Game(s.target,new Random());changed=true;
             }
         } else if(s.game!=null) {
-            if(a.type()==3) changed=s.game.play(seat,a.value());
+            if(a.type()==3 && s.revealTicks==0) changed=beginPlay(s,seat,a.value());
             if(a.type()==5 && seat==0 && s.game.roundOver && s.game.winner<0) {s.game.nextRound();changed=true;}
             if(a.type()==6 && seat==0 && s.game.winner>=0) {s.game=new Game(s.target,new Random());changed=true;}
         }
         if(changed) {
+            if(a.type()==1 || a.type()==2 || a.type()==5 || a.type()==6) {s.opening=true;s.revealTicks=30;s.revealCard=-1;}
             if(a.type()==3)playSound(p.server,s);
             s.revision++;s.delay=14;publish(s,p.server);
         } else send(p,s,false);
+    }
+    static boolean beginPlay(Session s,int seat,int index) {
+        Game g=s.game;
+        if(g.roundOver || seat!=g.turn || index<0 || index>=g.hands.get(seat).size())return false;
+        s.revealCard=g.hands.get(seat).get(index);s.revealSeat=seat;
+        s.revealTicks=24;s.opening=false;
+        return true;
     }
     static void playSound(MinecraftServer server,Session s) {
         ServerLevel level=server.getLevel(s.key.dim);
@@ -91,8 +101,10 @@ public final class Sessions {
         t.putString("opponent",s.bot?"Computer":g==null?"Waiting":g.getGameProfile().getName());
         Game game=s.game;t.putBoolean("started",game!=null);
         if(game!=null) {
-            t.putIntArray("hand",game.hands.get(i).stream().mapToInt(Integer::intValue).toArray());
-            t.putInt("otherCount",game.hands.get(o).size());
+            t.putBoolean("locked",s.revealTicks>0);t.putBoolean("opening",s.opening);
+            t.putInt("played",s.revealCard);t.putInt("playedSeat",s.revealSeat);
+            t.putIntArray("hand",game.hands.get(i).stream().filter(card->s.revealCard<0 || s.revealSeat!=i || card!=s.revealCard).mapToInt(Integer::intValue).toArray());
+            t.putInt("otherCount",game.hands.get(o).size()-(s.revealCard>=0 && s.revealSeat==o?1:0));
             t.putIntArray("pile",game.pile.stream().mapToInt(Integer::intValue).toArray());
             t.putInt("deck",game.deck.size());t.putInt("turn",game.turn);t.putInt("roundNumber",game.roundNumber);
             t.putInt("myTotal",game.liveTotal(i));t.putInt("otherTotal",game.liveTotal(o));
@@ -117,8 +129,19 @@ public final class Sessions {
             ServerPlayer h=server.getPlayerList().getPlayer(s.host);
             ServerPlayer g=s.guest==null?null:server.getPlayerList().getPlayer(s.guest);
             if(h==null||!h.isAlive()||!near(h,s.key)||(s.guest!=null&&(g==null||!g.isAlive()||!near(g,s.key)))) {close(s,server);continue;}
+            if(s.revealTicks>0) {
+                if(--s.revealTicks==0) {
+                    if(s.revealCard>=0) {
+                        int index=s.game.hands.get(s.revealSeat).indexOf(s.revealCard);
+                        s.game.play(s.revealSeat,index);
+                    }
+                    s.revealCard=-1;s.revealSeat=-1;s.opening=false;
+                    s.revision++;s.delay=14;publish(s,server);
+                }
+                continue;
+            }
             if(s.bot && s.game!=null && !s.game.roundOver && s.game.turn==1 && --s.delay<=0) {
-                s.game.play(1,s.game.botMove());playSound(server,s);s.revision++;s.delay=14;publish(s,server);
+                if(beginPlay(s,1,s.game.botMove())) {playSound(server,s);s.revision++;publish(s,server);}
             }
         }
     }
