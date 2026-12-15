@@ -1,4 +1,4 @@
-# Kseri 0.6.0 — Forge 1.20.1
+# Xeri 0.6.1 — Forge 1.20.1
 Java 17. Place a card mat made from paper and green carpet on your own furniture. Right-click for a normal Minecraft-style screen. No camera switching or world-space cards. The mat has a decorative deck.
 
 ## Gameplay
@@ -16,4 +16,6 @@ Card ranks use bitmap corner lettering, traditional black clubs/spades and red d
 
 Version 0.5.0: Redesigned court art with mirrored pixel portraits and compact single-pip number cards; reserved rank corners. Original custom felt, rim and card textures with explicit UVs; paused mat uses four individually spaced cards, without overlapping surfaces. No slide animation.
 
-0.6.0: Random first starter, alternating rounds, sequential deals, captured-card stacks, visible Xeri cards, capture flight, cleaner GUI and thin flat felt. Custom audio cues use optional resource pack with files under assets/kseri/sounds; if missing, vanilla page-turn fallback is used. Place the pack in resourcepacks and enable on each client.
+0.6.0: Random first starter, alternating rounds, sequential deals, captured-card stacks, visible Xeri cards, capture flight, cleaner GUI and thin flat felt. Audio cues use registered custom sound events. The distributable jar must contain the five original OGG files under assets/kseri/sounds; there is no vanilla fallback.
+
+0.6.1: Xeri display name, centered right-side turn indicator, compact pile count and no redundant Xeri label. Computer waits 100 server ticks after each round's opening deal before its first move. Internal mod ID remains kseri for world compatibility.

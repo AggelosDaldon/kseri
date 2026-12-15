@@ -49,13 +49,13 @@ public final class Sessions {
                 old.paused[old.seat(p.getUUID())]=false;
                 old.revision++;send(p,old,true);publish(old,p.server);return;
             }
-            p.displayClientMessage(Component.literal("Return to your Kseri mat to resume or end the match."),true);
+            p.displayClientMessage(Component.literal("Return to your Xeri mat to resume or end the match."),true);
             return;
         }
         Session s=TABLES.get(k);
         if(s==null) {s=new Session(k,p.getUUID());TABLES.put(k,s);}
         else if(s.guest==null && s.game==null) s.guest=p.getUUID();
-        else {p.displayClientMessage(Component.literal("This Kseri table is occupied."),true);return;}
+        else {p.displayClientMessage(Component.literal("This Xeri table is occupied."),true);return;}
         SEATS.put(p.getUUID(),s);
         s.revision++;
         send(p,s,true); publish(s,p.server);
@@ -203,7 +203,7 @@ public final class Sessions {
             if(s.isPaused())continue;
             if(s.dealing()){
                 if(--s.dealTimer<=0){s.dealShown++;s.dealTimer=4;cue(s,"deal");
-                    if(!s.dealing()){s.opening=false;s.delay=14;}
+                    if(!s.dealing()){s.delay=s.opening&&s.bot?100:14;s.opening=false;}
                     s.revision++;publish(s,server);
                 }
                 continue;

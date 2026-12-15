@@ -1,1 +1,1 @@
-{"card_place":{"sounds":["kseri:card_place"]},"shuffle":{"sounds":["kseri:shuffle"]},"deal":{"sounds":["kseri:deal"]},"capture":{"sounds":["kseri:capture"]},"xeri":{"sounds":["kseri:xeri"]}}
+{"card_place":{"replace":true,"sounds":[{"name":"kseri:card_place","stream":false}]},"shuffle":{"replace":true,"sounds":[{"name":"kseri:shuffle","stream":false}]},"deal":{"replace":true,"sounds":[{"name":"kseri:deal","stream":false}]},"capture":{"replace":true,"sounds":[{"name":"kseri:capture","stream":false}]},"xeri":{"replace":true,"sounds":[{"name":"kseri:xeri","stream":false}]}}

@@ -22,7 +22,7 @@ public final class Client {
         boolean remoteClose, pending, ending, confirmEnd;
         int targetDraft, pendingTicks, captureAge, lastCue=-1;
         EditBox target;
-        TableScreen(CompoundTag t){super(Component.literal("Kseri"));view=t;targetDraft=t.getInt("target");}
+        TableScreen(CompoundTag t){super(Component.literal("Xeri"));view=t;targetDraft=t.getInt("target");lastCue=t.contains("cueSeq")?t.getInt("cueSeq"):-1;}
         boolean lobby(){return !view.getBoolean("started");}
         boolean end(){return view.getBoolean("roundOver");}
         boolean paused(){return view.getBoolean("paused");}
@@ -93,11 +93,8 @@ public final class Client {
         }
         void sound(String cue){
             var mc=Minecraft.getInstance();
-            var path=new net.minecraft.resources.ResourceLocation("kseri","sounds/"+cue+".ogg");
-            var event=mc.getResourceManager().getResource(path).isPresent()
-                ?net.minecraft.sounds.SoundEvent.createVariableRangeEvent(new net.minecraft.resources.ResourceLocation("kseri",cue))
-                :net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN;
-            mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(event,1f));
+            var event=Kseri.AUDIO.get(cue);
+            if(event!=null)mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(event.get(),1f));
         }
         static final net.minecraft.resources.ResourceLocation CARD_ATLAS=new net.minecraft.resources.ResourceLocation("kseri","textures/gui/cards.png");
         void card(GuiGraphics g,int x,int y,int id,boolean hover){
@@ -135,7 +132,7 @@ public final class Client {
             int[] xs=view.getIntArray(mine?"myXeri":"otherXeri");
             int small=Math.max(10,w/2);
             for(int i=Math.max(0,xs.length-3);i<xs.length;i++)drawCard(g,x+w+5+(i%3)*3,y+(i%3)*2,small,xs[i],false);
-            if(xs.length>0)g.drawString(font,"Xeri "+xs.length,x+w+4,y+small*3/2+8,0xffffda72,false);
+
         }
         void captureFlight(GuiGraphics g,float partial){
             if(view.getInt("captureTicks")<=0)return;
@@ -175,20 +172,21 @@ public final class Client {
             g.fill(L+5,T+30,L+W-5,T+H-5,0xff1a4533);
             g.fill(L+7,T+32,L+W-7,T+H-7,0xff265b40);
 
-            if(lobby()||W>=350)g.drawCenteredString(font,"KSERI",x,T+9,0xfff4dbab);
+            if(lobby()||W>=350)g.drawCenteredString(font,"XERI",x,T+9,0xfff4dbab);
             if(lobby()){
                 g.drawCenteredString(font,host()?"Points to win (1 - 10000)":"Waiting for host",x,y-33,0xfff2e7d2);
                 if(!host())g.drawCenteredString(font,view.getString("host"),x,y-10,0xfff2e7d2);
                 else if(targetDraft<1||targetDraft>10000)g.drawCenteredString(font,"Invalid target",x,y+56,0xffff8888);
             }else{
                 String opponent=host()?view.getString("opponent"):view.getString("host");
-                score(g,opponent,L+W-79,T+48,view.getInt("otherTotal"),view.getInt("otherRound"),view.getInt("otherCaptured"));
+                score(g,opponent,L+W-79,T+36,view.getInt("otherTotal"),view.getInt("otherRound"),view.getInt("otherCaptured"));
                 score(g,"You",L+W-79,T+H-58,view.getInt("myTotal"),view.getInt("myRound"),view.getInt("myCaptured"));
                 g.drawString(font,"Round "+view.getInt("roundNumber")+" / "+view.getInt("target")+" pts",L+8,T+10,0xfff0e2c6,false);
                 if(!end()&&!paused()){
                     boolean mine=view.getInt("turn")==view.getInt("seat");
                     String status=view.getBoolean("dealing")?"Dealing":view.getInt("captureTicks")>0?"Collecting":view.getBoolean("locked")?"Playing":mine?"Your turn":"Opponent turn";
-                    g.drawString(font,status,L+W-79,T+36,mine?0xffffda55:0xffff6464,false);
+                    int sx=L+W-45,sy=T+H/2;
+                    g.drawCenteredString(font,status,sx,sy-4,mine?0xffffda55:0xffff6464);
                 }
                 capturedPile(g,false);capturedPile(g,true);
                 int other=view.getInt("otherCount");
@@ -203,7 +201,7 @@ public final class Client {
                     int topCard=played>=0?played:pile[pile.length-1];
                     stack(g,x-cardW()/2,yy,count,topCard);
                 }
-                if(count>0&&!end())g.drawCenteredString(font,count+(count==1?" card":" cards")+" on pile",x,yy+cardH()+8,0xffe5e0d0);
+                if(count>1&&!end())g.drawCenteredString(font,"+"+count,x,yy+cardH()+8,0xffe5e0d0);
                 int[] hand=view.getIntArray("hand");
                 for(int i=0;i<hand.length;i++){
                     int hx=handX(hand.length)+i*(cardW()+gap()),hy=handY();
